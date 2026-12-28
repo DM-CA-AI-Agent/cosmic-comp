@@ -10,6 +10,7 @@ rust-version = "1.95"
 members = ["cosmic-comp-config", "cosmic-comp-ipc", "ui"]
 
 [dependencies]
+cosmic-comp-ui = { path = "ui" }
 anyhow = { version = "1.0.102", features = ["backtrace"] }
 bitflags = "2.11.0"
 calloop = { version = "0.14.4", features = ["executor", "stream"] }
@@ -38,10 +39,6 @@ i18n-embed = { version = "0.16", features = [
     "desktop-requester",
 ] }
 i18n-embed-fl = "0.10"
-iced_tiny_skia = { git = "https://github.com/pop-os/libcosmic" }
-iced_graphics = { git = "https://github.com/pop-os/libcosmic/", features = [
-    "geometry",
-] }
 indexmap = "2.13"
 keyframe = "1.1.1"
 libcosmic = { git = "https://github.com/pop-os/libcosmic", default-features = false }

@@ -11,21 +11,24 @@ use crate::{
 };
 
 /// The accent coloured card the hints sit on.
-fn card(theme: &Theme, frost: bool) -> Div {
+fn card(theme: &Theme) -> Div {
     div()
         .flex()
         .items_center()
         .rounded(px(theme.radius_s()[0]))
-        .bg(frosted(theme.accent_color(), theme, frost))
+        .bg(frosted(
+            theme.accent_color(),
+            theme,
+            theme.frosted_system_interface,
+        ))
         .text_color(rgba(theme.accent.on))
 }
 
 /// An icon and what letting go will do, over the target window.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Badge {
     pub icon: &'static str,
     pub label: SharedString,
-    pub frosted: bool,
 }
 
 impl View for Badge {
@@ -33,7 +36,7 @@ impl View for Badge {
 
     fn render(&self, ui: &mut Ui<()>, cx: &App) -> AnyElement {
         let theme = ui.theme();
-        card(&theme, self.frosted)
+        card(&theme)
             .p(px(32.0))
             .gap(px(16.0))
             .child(icon(self.icon, px(32.0), rgba(theme.accent.on), cx))
@@ -48,13 +51,12 @@ impl View for Badge {
 }
 
 /// The shortcuts that grow and shrink a window while resizing with the keyboard.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ResizeHint {
     pub grow_shortcut: SharedString,
     pub grow: SharedString,
     pub shrink_shortcut: SharedString,
     pub shrink: SharedString,
-    pub frosted: bool,
 }
 
 impl View for ResizeHint {
@@ -63,7 +65,7 @@ impl View for ResizeHint {
     fn render(&self, ui: &mut Ui<()>, _cx: &App) -> AnyElement {
         let theme = ui.theme();
         let key = |text: &SharedString| div().font_weight(FontWeight::BOLD).child(text.clone());
-        card(&theme, self.frosted)
+        card(&theme)
             .p(px(32.0))
             .child(key(&self.grow_shortcut))
             .child(self.grow.clone())
@@ -75,10 +77,9 @@ impl View for ResizeHint {
 }
 
 /// One edge's arrow while resizing with the keyboard.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Arrow {
     pub icon: &'static str,
-    pub frosted: bool,
 }
 
 impl View for Arrow {
@@ -86,7 +87,7 @@ impl View for Arrow {
 
     fn render(&self, ui: &mut Ui<()>, cx: &App) -> AnyElement {
         let theme = ui.theme();
-        card(&theme, self.frosted)
+        card(&theme)
             .p(px(8.0))
             .child(icon(self.icon, px(20.0), rgba(theme.accent.on), cx))
             .into_any_element()

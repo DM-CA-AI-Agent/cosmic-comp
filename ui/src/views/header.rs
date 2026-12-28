@@ -25,7 +25,7 @@ pub enum HeaderMessage {
     Close,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Header {
     pub title: SharedString,
     pub focused: bool,

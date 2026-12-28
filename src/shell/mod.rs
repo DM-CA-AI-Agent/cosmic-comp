@@ -1485,16 +1485,9 @@ impl Workspaces {
 
     pub fn force_redraw(&mut self) {
         for (_, s) in &mut self.sets {
-            s.sticky_layer.mapped().for_each(|m| {
-                m.force_redraw();
-            });
             s.sticky_layer.refresh();
 
             for w in &mut s.workspaces {
-                w.mapped().for_each(|m| {
-                    m.force_redraw();
-                });
-
                 w.refresh();
                 w.dirty.store(true, Ordering::Relaxed);
                 w.recalculate();

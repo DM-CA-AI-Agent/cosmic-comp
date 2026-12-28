@@ -22,8 +22,8 @@ pub use stack::{STACK_HEIGHT, StackBar, StackMessage, Tab};
 pub use zoom::{ZoomBar, ZoomBarMessage};
 
 /// Something the compositor draws.
-pub trait View: Send + 'static {
-    type Message: Clone + Send + 'static;
+pub trait View: Clone + PartialEq + Send + 'static {
+    type Message: Clone + std::fmt::Debug + Send + 'static;
 
     fn render(&self, ui: &mut Ui<Self::Message>, cx: &App) -> AnyElement;
 }

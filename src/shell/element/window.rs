@@ -13,13 +13,13 @@ use crate::{
     },
     state::State,
     utils::{
-        iced::{IcedElement, IcedRenderElement, Program},
         prelude::*,
+        ui::{Program, Rect, UiElement, UiRenderElement},
     },
 };
 use calloop::LoopHandle;
-use cosmic::iced::{Color, Task};
 use cosmic_comp_config::AppearanceConfig;
+use cosmic_comp_ui::views::{Header, HeaderMessage};
 use smithay::{
     backend::{
         drm::DrmNode,
@@ -72,7 +72,7 @@ pub const SSD_HEIGHT: i32 = 36;
 pub const RESIZE_BORDER: i32 = 10;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct CosmicWindow(pub(super) IcedElement<CosmicWindowInternal>);
+pub struct CosmicWindow(pub(super) UiElement<CosmicWindowInternal>);
 
 impl fmt::Debug for CosmicWindow {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -195,7 +195,7 @@ impl CosmicWindow {
             window.set_tiled(true);
         }
 
-        CosmicWindow(IcedElement::new(
+        CosmicWindow(UiElement::new(
             CosmicWindowInternal {
                 window,
                 activated: false,
@@ -257,9 +257,7 @@ impl CosmicWindow {
         if let Some(geo) = geo {
             self.0.resize(Size::from((geo.size.w, SSD_HEIGHT)));
         }
-        if activation_changed {
-            self.0.force_update();
-        }
+        if activation_changed {}
     }
 
     pub fn surface(&self) -> CosmicSurface {
@@ -626,10 +624,6 @@ impl CosmicWindow {
         })
     }
 
-    pub(crate) fn force_redraw(&self) {
-        self.0.force_redraw();
-    }
-
     pub fn min_size(&self) -> Option<Size<i32, Logical>> {
         self.0
             .with_program(|p| p.window.min_size_without_ssd())
@@ -717,26 +711,21 @@ impl CosmicWindow {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum Message {
-    DragStart,
-    Minimize,
-    Maximize,
-    Close,
-    Menu,
-}
+/// What the header sends.
+pub type Message = HeaderMessage;
 
 impl Program for CosmicWindowInternal {
-    type Message = Message;
+    type View = Header;
 
     fn update(
         &mut self,
-        message: Self::Message,
+        message: Message,
+        _under: Option<Rect>,
         loop_handle: &LoopHandle<'static, crate::state::State>,
         last_seat: Option<&(Seat<State>, Serial)>,
-    ) -> Task<Self::Message> {
+    ) {
         match message {
-            Message::DragStart => {
+            Message::Drag => {
                 if let Some((seat, serial)) = last_seat.cloned()
                     && let Some(surface) = self.window.wl_surface().map(Cow::into_owned)
                 {
@@ -845,53 +834,28 @@ impl Program for CosmicWindowInternal {
                 }
             }
         }
-        Task::none()
     }
 
-    fn background_color(&self, theme: &cosmic::Theme) -> Color {
-        if self.window.is_maximized(false) {
-            theme
-                .cosmic()
-                .background(theme.cosmic().frosted_windows)
-                .base
-                .into()
-        } else {
-            Color::TRANSPARENT
-        }
-    }
-
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        HOOKS.get().unwrap().window_decorations.view(self)
+    fn view(&self) -> Option<Header> {
+        Some(HOOKS.get().unwrap().window_decorations.view(self))
     }
 }
 
 #[derive(Debug)]
 pub struct DefaultDecorations;
 
-impl Decorations<CosmicWindowInternal, Message> for DefaultDecorations {
-    fn view(&self, win: &CosmicWindowInternal) -> cosmic::Element<'_, Message> {
-        let sharp_corners = win.window.is_maximized(false)
-            || (win.is_tiled() && !win.appearance_conf.clip_tiled_windows);
+impl Decorations<CosmicWindowInternal, Header> for DefaultDecorations {
+    fn view(&self, win: &CosmicWindowInternal) -> Header {
+        let maximized = win.window.is_maximized(false);
 
-        let mut header = cosmic::widget::header_bar()
-            .title(win.last_title.clone())
-            .on_drag(Message::DragStart)
-            .on_close(Message::Close)
-            .focused(win.window.is_activated(false))
-            .maximized(win.window.is_maximized(false))
-            .on_double_click(Message::Maximize)
-            .on_right_click(Message::Menu)
-            .is_ssd(true)
-            .sharp_corners(sharp_corners);
-
-        if cosmic::config::show_minimize() {
-            header = header.on_minimize(Message::Minimize)
+        Header {
+            title: win.last_title.clone().into(),
+            focused: win.window.is_activated(false),
+            maximized,
+            sharp_corners: maximized || (win.is_tiled() && !win.appearance_conf.clip_tiled_windows),
+            minimize_button: cosmic::config::show_minimize(),
+            maximize_button: cosmic::config::show_maximize(),
         }
-        if cosmic::config::show_maximize() {
-            header = header.on_maximize(Message::Maximize)
-        }
-
-        header.into()
     }
 }
 
@@ -925,7 +889,6 @@ impl SpaceElement for CosmicWindow {
     fn set_activate(&self, activated: bool) {
         if self.0.with_program(|p| p.activated != activated) {
             SpaceElement::set_activate(&self.0, activated);
-            self.0.force_redraw();
             self.0.with_program(|p| {
                 p.activated = activated;
                 SpaceElement::set_activate(&p.window, activated);
@@ -958,24 +921,16 @@ impl SpaceElement for CosmicWindow {
     }
     #[profiling::function]
     fn refresh(&self) {
-        if self.0.with_program(|p| {
+        self.0.with_program(|p| {
             SpaceElement::refresh(&p.window);
-            if !p.has_ssd(true) {
-                return false;
+            if p.has_ssd(true) {
+                let title = p.window.title();
+                if p.last_title != title {
+                    p.last_title = title;
+                }
             }
-
-            let title = p.window.title();
-            if p.last_title != title {
-                p.last_title = title;
-                true
-            } else {
-                false
-            }
-        }) {
-            self.0.force_update();
-        } else {
-            SpaceElement::refresh(&self.0);
-        }
+        });
+        SpaceElement::refresh(&self.0);
     }
 }
 
@@ -1427,16 +1382,16 @@ impl WaylandFocus for CosmicWindow {
 }
 
 pub enum CosmicWindowRenderElement<R: AsGlowRenderer + ImportAll + ImportMem> {
-    Header(IcedRenderElement<R>),
+    Header(UiRenderElement<R>),
     Shadow(HollowShaderElement),
     Border(HollowShaderElement),
     Window(SurfaceRenderElement<R>),
 }
 
-impl<R: AsGlowRenderer + ImportAll + ImportMem> From<IcedRenderElement<R>>
+impl<R: AsGlowRenderer + ImportAll + ImportMem> From<UiRenderElement<R>>
     for CosmicWindowRenderElement<R>
 {
-    fn from(value: IcedRenderElement<R>) -> Self {
+    fn from(value: UiRenderElement<R>) -> Self {
         Self::Header(value)
     }
 }

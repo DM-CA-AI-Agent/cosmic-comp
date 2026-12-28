@@ -18,23 +18,13 @@ use crate::{
     },
     state::State,
     utils::{
-        iced::{IcedElement, IcedRenderElement, Program},
         prelude::*,
+        ui::{Program, Rect, UiElement, UiRenderElement},
     },
 };
 use calloop::LoopHandle;
-use cosmic::{
-    Apply, Element as CosmicElement, Theme,
-    iced::{
-        Alignment,
-        core::{Background, Border, Color, Length, border::Radius},
-        id::Id,
-        runtime::Task,
-        widget::scrollable::AbsoluteOffset,
-    },
-    theme, widget,
-};
 use cosmic_comp_config::AppearanceConfig;
+use cosmic_comp_ui::views::{StackBar, StackMessage, Tab};
 use cosmic_settings_config::shortcuts;
 use shortcuts::action::{Direction, FocusDirection};
 use smithay::{
@@ -80,26 +70,10 @@ use smithay::{
     },
     wayland::seat::WaylandFocus,
 };
-use std::{
-    borrow::Cow,
-    fmt,
-    hash::Hash,
-    mem,
-    sync::{Arc, LazyLock},
-};
-
-mod tab;
-mod tabs;
-
-use self::{
-    tab::{Tab, TabMessage},
-    tabs::Tabs,
-};
-
-static SCROLLABLE_ID: LazyLock<Id> = LazyLock::new(|| Id::new("scrollable"));
+use std::{borrow::Cow, fmt, hash::Hash, mem, sync::Arc};
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-pub struct CosmicStack(pub(super) IcedElement<CosmicStackInternal>);
+pub struct CosmicStack(pub(super) UiElement<CosmicStackInternal>);
 
 impl fmt::Debug for CosmicStack {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -120,6 +94,8 @@ pub struct CosmicStackInternal {
     group_focused: bool,
     previous_index: Option<(Serial, usize)>,
     scroll_to_focus: bool,
+    /// How far the tabs are scrolled, unless scrolling to the focused one.
+    scroll: f32,
     // Child window with keyboard focus
     previous_keyboard: Option<WeakCosmicSurface>,
     active_modifiers: ModifiersState,
@@ -203,7 +179,7 @@ impl CosmicStack {
         }
 
         let width = windows[0].geometry().size.w;
-        CosmicStack(IcedElement::new(
+        CosmicStack(UiElement::new(
             CosmicStackInternal {
                 windows,
                 active: 0,
@@ -211,6 +187,7 @@ impl CosmicStack {
                 group_focused: false,
                 previous_index: None,
                 scroll_to_focus: false,
+                scroll: 0.0,
                 previous_keyboard: None,
                 active_modifiers: ModifiersState::default(),
                 pointer_entered: None,
@@ -266,7 +243,6 @@ impl CosmicStack {
         });
         self.0
             .resize(Size::from((self.active().geometry().size.w, TAB_HEIGHT)));
-        self.0.force_redraw()
     }
 
     pub fn remove_window(&self, window: &CosmicSurface) {
@@ -292,7 +268,6 @@ impl CosmicStack {
         });
         self.0
             .resize(Size::from((self.active().geometry().size.w, TAB_HEIGHT)));
-        self.0.force_redraw()
     }
 
     pub fn remove_idx(&self, idx: usize) -> Option<CosmicSurface> {
@@ -319,7 +294,6 @@ impl CosmicStack {
         });
         self.0
             .resize(Size::from((self.active().geometry().size.w, TAB_HEIGHT)));
-        self.0.force_redraw();
         window
     }
 
@@ -505,7 +479,6 @@ impl CosmicStack {
         });
         self.0
             .resize(Size::from((self.active().geometry().size.w, TAB_HEIGHT)));
-        self.0.force_redraw()
     }
 
     pub fn set_tiled(&self, tiled: bool) {
@@ -615,9 +588,7 @@ impl CosmicStack {
                 let activated = surface.is_activated(false);
                 if self.0.with_program(|p| {
                     mem::replace(&mut p.committed_activated, activated) != activated
-                }) {
-                    self.0.force_update();
-                }
+                }) {}
             }
         }
     }
@@ -845,14 +816,7 @@ impl CosmicStack {
             } else {
                 false
             }
-        }) {
-            self.0.force_redraw();
-            self.0.force_update();
-        }
-    }
-
-    pub(crate) fn force_redraw(&self) {
-        self.0.force_redraw();
+        }) {}
     }
 
     fn start_drag(&self, data: &mut State, seat: &Seat<State>, serial: Serial) {
@@ -997,62 +961,21 @@ impl CosmicStack {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum Message {
-    DragStart,
-    Menu,
-    TabMenu(usize),
-    PotentialTabDragStart(usize),
-    Activate(usize),
-    Close(usize),
-    ScrollForward,
-    ScrollBack,
-    Scrolled,
-}
-
-impl TabMessage for Message {
-    fn activate(idx: usize) -> Self {
-        Message::Activate(idx)
-    }
-
-    fn scroll_back() -> Self {
-        Message::ScrollBack
-    }
-
-    fn scroll_further() -> Self {
-        Message::ScrollForward
-    }
-
-    fn populate_scroll(&mut self, mut current_offset: AbsoluteOffset) -> Option<AbsoluteOffset> {
-        match self {
-            Message::ScrollBack => Some({
-                current_offset.x -= 10.;
-                current_offset
-            }),
-            Message::ScrollForward => Some({
-                current_offset.x += 10.;
-                current_offset
-            }),
-            _ => None,
-        }
-    }
-
-    fn scrolled() -> Self {
-        Message::Scrolled
-    }
-}
+/// What the tab bar sends.
+pub type Message = StackMessage;
 
 impl Program for CosmicStackInternal {
-    type Message = Message;
+    type View = StackBar;
 
     fn update(
         &mut self,
-        message: Self::Message,
+        message: Message,
+        _under: Option<Rect>,
         loop_handle: &LoopHandle<'static, crate::state::State>,
         last_seat: Option<&(Seat<State>, Serial)>,
-    ) -> Task<Self::Message> {
+    ) {
         match message {
-            Message::DragStart => {
+            Message::Drag => {
                 if let Some((seat, serial)) = last_seat.cloned()
                     && let Some(surface) =
                         self.windows[self.active].wl_surface().map(Cow::into_owned)
@@ -1088,7 +1011,7 @@ impl Program for CosmicStackInternal {
                     });
                 }
             }
-            Message::PotentialTabDragStart(idx) => {
+            Message::Pressed(idx) => {
                 self.potential_drag = Some(idx);
             }
             Message::Activate(idx) => {
@@ -1109,8 +1032,11 @@ impl Program for CosmicStackInternal {
                     val.close()
                 }
             }
-            Message::Scrolled => {
-                self.scroll_to_focus = false;
+            Message::Scroll(amount) => {
+                if let Some(bar) = self.bar() {
+                    self.scroll = (bar.scroll + amount).clamp(0.0, bar.max_scroll());
+                    self.scroll_to_focus = false;
+                }
             }
             Message::Menu => {
                 if let Some((seat, serial)) = last_seat.cloned()
@@ -1206,171 +1132,58 @@ impl Program for CosmicStackInternal {
                     });
                 }
             }
-            _ => unreachable!(),
         }
-        Task::none()
     }
 
-    fn view(&self) -> CosmicElement<'_, Self::Message> {
-        HOOKS.get().unwrap().stack_decorations.view(self)
+    fn view(&self) -> Option<StackBar> {
+        Some(HOOKS.get().unwrap().stack_decorations.view(self))
     }
+}
 
-    fn foreground(
-        &self,
-        pixels: &mut tiny_skia::PixmapMut<'_>,
-        damage: &[Rectangle<i32, Buffer>],
-        scale: f32,
-        theme: &Theme,
-    ) {
-        if self.group_focused {
-            let border = Rectangle::new(
-                (0, ((TAB_HEIGHT as f32 * scale) - scale).floor() as i32).into(),
-                (pixels.width() as i32, scale.ceil() as i32).into(),
-            );
-
-            let mut paint = tiny_skia::Paint::default();
-            let (b, g, r, a) = theme.cosmic().accent_color().into_components();
-            paint.set_color(tiny_skia::Color::from_rgba(r, g, b, a).unwrap());
-
-            for rect in damage {
-                if let Some(overlap) = rect.intersection(border) {
-                    pixels.fill_rect(
-                        tiny_skia::Rect::from_xywh(
-                            overlap.loc.x as f32,
-                            overlap.loc.y as f32,
-                            overlap.size.w as f32,
-                            overlap.size.h as f32,
-                        )
-                        .unwrap(),
-                        &paint,
-                        Default::default(),
-                        None,
-                    )
-                }
-            }
+impl CosmicStackInternal {
+    /// The tab bar as it stands, or `None` before the stack has a size.
+    fn bar(&self) -> Option<StackBar> {
+        let width = self.geometry?.size.w as f32;
+        let active = &self.windows[self.active];
+        let mut bar = StackBar {
+            tabs: self
+                .windows
+                .iter()
+                .map(|window| Tab {
+                    title: window.title().into(),
+                    app_id: window.app_id().into(),
+                })
+                .collect(),
+            active: self.active,
+            activated: active.is_activated(false),
+            group_focused: self.group_focused,
+            width,
+            scroll: self.scroll,
+            sharp_corners: active.is_maximized(false)
+                || (self.tiled && !self.appearance_conf.clip_tiled_windows),
+        };
+        if self.scroll_to_focus {
+            bar.scroll = bar.scroll_to(self.active);
         }
+        Some(bar)
     }
 }
 
 #[derive(Debug)]
 pub struct DefaultDecorations;
 
-impl Decorations<CosmicStackInternal, Message> for DefaultDecorations {
-    fn view(&self, stack: &CosmicStackInternal) -> cosmic::Element<'_, Message> {
-        if stack.geometry.is_none() {
-            return widget::space().into();
-        };
-
-        let elements = [
-            widget::icon::from_name("window-stack-symbolic")
-                .size(16)
-                .prefer_svg(true)
-                .icon()
-                .class(if stack.group_focused {
-                    theme::Svg::custom(|theme| widget::svg::Style {
-                        color: Some(if theme.cosmic().is_dark {
-                            Color::BLACK
-                        } else {
-                            Color::WHITE
-                        }),
-                    })
-                } else {
-                    theme::Svg::Default
-                })
-                .apply(widget::container)
-                .center_y(24)
-                .center_x(64)
-                .apply(widget::mouse_area)
-                .on_press(Message::DragStart)
-                .on_right_press(Message::Menu)
-                .into(),
-            CosmicElement::new(
-                Tabs::new(
-                    stack.windows.iter().enumerate().map(|(i, w)| {
-                        let user_data = w.user_data();
-                        user_data.insert_if_missing(Id::unique);
-                        Tab::new(
-                            w.title(),
-                            w.app_id(),
-                            user_data.get::<Id>().unwrap().clone(),
-                        )
-                        .on_press(Message::PotentialTabDragStart(i))
-                        .on_right_click(Message::TabMenu(i))
-                        .on_close(Message::Close(i))
-                    }),
-                    stack.active,
-                    stack.windows[stack.active].is_activated(false),
-                    stack.group_focused,
-                )
-                .id(SCROLLABLE_ID.clone())
-                .force_visible(stack.scroll_to_focus.then_some(stack.active))
-                .height(Length::Fill)
-                .width(Length::Fill),
-            ),
-            widget::space()
-                .height(24)
-                .width(64)
-                .apply(widget::mouse_area)
-                .on_press(Message::DragStart)
-                .on_right_press(Message::Menu)
-                .into(),
-        ];
-
-        let radius = if stack.windows[stack.active].is_maximized(false)
-            || (stack.tiled && !stack.appearance_conf.clip_tiled_windows)
-        {
-            Radius::from(0.0)
-        } else {
-            let radii = stack
-                .theme
-                .cosmic()
-                .radius_s()
-                .map(|x| if x < 4.0 { x } else { x + 4.0 });
-            Radius::from([radii[0], radii[1], 0., 0.])
-        };
-        let group_focused = stack.group_focused;
-
-        widget::row(elements)
-            .height(TAB_HEIGHT as u16)
-            .width(Length::Fill)
-            .apply(widget::container)
-            .align_y(Alignment::Center)
-            .class(theme::Container::custom(move |theme| {
-                let cosmic_theme = theme.cosmic();
-
-                let mut background = if group_focused {
-                    cosmic_theme.accent_color()
-                } else {
-                    cosmic_theme.primary_container_color()
-                };
-                if cosmic_theme.frosted_windows {
-                    background.alpha = cosmic_theme.alpha_map.blurred_alpha(cosmic_theme.frosted);
-                }
-
-                widget::container::Style {
-                    snap: true,
-                    icon_color: Some(
-                        cosmic_theme
-                            .background(cosmic_theme.frosted_windows)
-                            .on
-                            .into(),
-                    ),
-                    text_color: Some(
-                        cosmic_theme
-                            .background(cosmic_theme.frosted_windows)
-                            .on
-                            .into(),
-                    ),
-                    background: Some(Background::Color(background.into())),
-                    border: Border {
-                        radius,
-                        width: 0.0,
-                        color: Color::TRANSPARENT,
-                    },
-                    shadow: Default::default(),
-                }
-            }))
-            .into()
+impl Decorations<CosmicStackInternal, StackBar> for DefaultDecorations {
+    fn view(&self, stack: &CosmicStackInternal) -> StackBar {
+        // Nothing is shown until the stack has a size.
+        stack.bar().unwrap_or_else(|| StackBar {
+            tabs: Vec::new(),
+            active: 0,
+            activated: false,
+            group_focused: false,
+            width: 0.0,
+            scroll: 0.0,
+            sharp_corners: true,
+        })
     }
 }
 
@@ -1406,9 +1219,7 @@ impl SpaceElement for CosmicStack {
             mem::replace(&mut p.activated, activated) != activated
         });
 
-        if changed {
-            self.0.force_redraw();
-        }
+        if changed {}
     }
     fn output_enter(&self, output: &Output, overlap: Rectangle<i32, Logical>) {
         SpaceElement::output_enter(&self.0, output, overlap);
@@ -1464,7 +1275,6 @@ impl SpaceElement for CosmicStack {
         });
         if let Some(width) = new_width {
             self.0.resize(Size::from((width, TAB_HEIGHT)));
-            self.0.force_redraw();
         }
         SpaceElement::refresh(&self.0);
     }
@@ -1989,16 +1799,14 @@ impl TabletToolTarget<State> for CosmicStack {
 }
 
 pub enum CosmicStackRenderElement<R: Renderer + ImportAll + ImportMem> {
-    Header(IcedRenderElement<R>),
+    Header(UiRenderElement<R>),
     Shadow(HollowShaderElement),
     Border(HollowShaderElement),
     Window(SurfaceRenderElement<R>),
 }
 
-impl<R: Renderer + ImportAll + ImportMem> From<IcedRenderElement<R>>
-    for CosmicStackRenderElement<R>
-{
-    fn from(value: IcedRenderElement<R>) -> Self {
+impl<R: Renderer + ImportAll + ImportMem> From<UiRenderElement<R>> for CosmicStackRenderElement<R> {
+    fn from(value: UiRenderElement<R>) -> Self {
         Self::Header(value)
     }
 }

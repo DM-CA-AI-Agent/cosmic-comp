@@ -9,7 +9,7 @@ use crate::{
     style::{alpha, icon, rgba},
 };
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum MenuEntry {
     Separator,
     Entry {
@@ -30,10 +30,11 @@ pub enum MenuMessage {
     Left(usize),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Menu {
     pub entries: Vec<MenuEntry>,
-    pub frosted: bool,
+    /// The width of every row, or `None` for as wide as the widest needs.
+    pub width: Option<f32>,
 }
 
 impl View for Menu {
@@ -41,7 +42,7 @@ impl View for Menu {
 
     fn render(&self, ui: &mut Ui<MenuMessage>, cx: &App) -> AnyElement {
         let theme = ui.theme();
-        let component = &theme.background(self.frosted).component;
+        let component = &theme.background(theme.frosted_windows).component;
         let text = rgba(component.on);
         let mut menu = div()
             .flex()
@@ -51,7 +52,8 @@ impl View for Menu {
             .border_color(rgba(component.divider))
             .rounded(px(theme.radius_s()[0]))
             .bg(rgba(component.base))
-            .text_color(text);
+            .text_color(text)
+            .when_some(self.width, |menu, width| menu.w(px(width)));
 
         for (index, entry) in self.entries.iter().enumerate() {
             let id = index as u32;

@@ -1,65 +1,38 @@
-use cosmic::iced::{Color, Rectangle, Size};
-use cosmic::widget;
-use cosmic::widget::canvas;
 use cosmic_comp::hooks::{Decorations, Hooks};
 use cosmic_comp::shell::element::stack::{
-    DefaultDecorations as DefaultStackDecorations, TAB_HEIGHT,
+    CosmicStackInternal, DefaultDecorations as DefaultStackDecorations,
 };
 use cosmic_comp::shell::element::window::{
-    DefaultDecorations as DefaultWindowDecorations, SSD_HEIGHT,
+    CosmicWindowInternal, DefaultDecorations as DefaultWindowDecorations,
 };
+use cosmic_comp_ui::views::{Header, StackBar};
 use std::sync::Arc;
 
-/// The struct implementing Decorations hook
+/// The struct implementing the Decorations hook: it marks every title.
 #[derive(Debug)]
 struct AddIndicator<Lower> {
     lower: Lower,
-    height: i32,
 }
 
-/// An iced program drawing a circle, which we'll add to the window decorations
-struct Circle {
-    radius: f32,
-    color: Color,
-}
-
-impl<Message, Theme, Renderer: iced_graphics::geometry::Renderer>
-    canvas::Program<Message, Theme, Renderer> for Circle
+impl<Lower: Decorations<CosmicWindowInternal, Header>> Decorations<CosmicWindowInternal, Header>
+    for AddIndicator<Lower>
 {
-    type State = ();
-
-    fn draw(
-        &self,
-        _state: &(),
-        renderer: &Renderer,
-        _theme: &Theme,
-        bounds: Rectangle,
-        _cursor: cosmic::iced::mouse::Cursor,
-    ) -> Vec<Renderer::Geometry> {
-        let bounds = bounds.size();
-        let min = bounds.height.min(bounds.width);
-        let mut frame = canvas::Frame::new(renderer, Size::new(min, min));
-        let circle = canvas::Path::circle(frame.center(), self.radius);
-        frame.fill(&circle, self.color);
-        vec![frame.into_geometry()]
+    fn view(&self, window: &CosmicWindowInternal) -> Header {
+        let mut header = self.lower.view(window);
+        header.title = format!("● {}", header.title).into();
+        header
     }
 }
 
-impl<Internal, Message: std::clone::Clone + 'static, Lower: Decorations<Internal, Message>>
-    Decorations<Internal, Message> for AddIndicator<Lower>
+impl<Lower: Decorations<CosmicStackInternal, StackBar>> Decorations<CosmicStackInternal, StackBar>
+    for AddIndicator<Lower>
 {
-    fn view(&self, window: &Internal) -> cosmic::Element<'_, Message> {
-        let orig = self.lower.view(window);
-        widget::row([
-            widget::container(canvas(Circle {
-                radius: (self.height as f32 / 2.) * 0.8,
-                color: Color::from_rgba(1.0, 0.0, 0.0, 1.0),
-            }))
-            .width(self.height as f32)
-            .into(),
-            orig,
-        ])
-        .into()
+    fn view(&self, stack: &CosmicStackInternal) -> StackBar {
+        let mut bar = self.lower.view(stack);
+        for tab in &mut bar.tabs {
+            tab.title = format!("● {}", tab.title).into();
+        }
+        bar
     }
 }
 
@@ -67,11 +40,9 @@ impl<Internal, Message: std::clone::Clone + 'static, Lower: Decorations<Internal
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     cosmic_comp::run(Hooks {
         window_decorations: Some(Arc::new(AddIndicator {
-            height: SSD_HEIGHT,
             lower: DefaultWindowDecorations,
         })),
         stack_decorations: Some(Arc::new(AddIndicator {
-            height: TAB_HEIGHT,
             lower: DefaultStackDecorations,
         })),
     })

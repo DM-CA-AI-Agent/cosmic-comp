@@ -36,13 +36,13 @@ pub enum StackMessage {
     Scroll(f32),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tab {
     pub title: SharedString,
     pub app_id: SharedString,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StackBar {
     pub tabs: Vec<Tab>,
     pub active: usize,
@@ -198,7 +198,6 @@ impl View for StackBar {
                 Handlers {
                     press: Some(StackMessage::Pressed(index)),
                     click: Some(StackMessage::Activate(index)),
-                    middle_click: Some(StackMessage::Close(index)),
                     right_press: Some(StackMessage::TabMenu(index)),
                     ..Default::default()
                 },

@@ -23,7 +23,7 @@ fn save<V: View>(
     })
     .ok_or_else(|| anyhow::anyhow!("{name} was not drawn"))?;
     let mut rgba = frame.pixels;
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     let file = BufWriter::new(File::create(folder.join(format!("{name}.png")))?);
@@ -92,6 +92,7 @@ fn main() -> anyhow::Result<()> {
         None,
         Some(0),
         Menu {
+            width: None,
             entries: vec![
                 entry("Minimize", Some("Super+H"), false, false),
                 entry("Maximize", Some("Super+M"), true, false),
@@ -102,7 +103,6 @@ fn main() -> anyhow::Result<()> {
                 },
                 entry("Close", Some("Super+Q"), false, false),
             ],
-            frosted: false,
         },
     )?;
     save(
@@ -114,7 +114,6 @@ fn main() -> anyhow::Result<()> {
         Badge {
             icon: "window-stack-symbolic",
             label: "Stack windows".into(),
-            frosted: false,
         },
     )?;
     save(
@@ -128,7 +127,6 @@ fn main() -> anyhow::Result<()> {
             grow: " to grow".into(),
             shrink_shortcut: "Super+Shift+R".into(),
             shrink: " to shrink".into(),
-            frosted: false,
         },
     )?;
     save(
@@ -140,7 +138,6 @@ fn main() -> anyhow::Result<()> {
         ZoomBar {
             level: "150%".into(),
             increment: "25%".into(),
-            frosted: false,
         },
     )
 }

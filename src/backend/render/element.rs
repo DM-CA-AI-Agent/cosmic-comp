@@ -4,7 +4,7 @@ use crate::{
         render::{GlMultiError, wayland::SurfaceRenderElement},
     },
     shell::{CosmicMappedRenderElement, WorkspaceRenderElement},
-    utils::iced::IcedRenderElement,
+    utils::ui::UiRenderElement,
 };
 
 #[cfg(feature = "debug")]
@@ -49,7 +49,7 @@ where
     Postprocess(
         CropRenderElement<RelocateRenderElement<RescaleRenderElement<TextureShaderElement>>>,
     ),
-    Zoom(IcedRenderElement<R>),
+    Zoom(UiRenderElement<R>),
     Damage(DamageElement),
     #[cfg(feature = "debug")]
     Egui(TextureRenderElement<GlesTexture>),
@@ -351,13 +351,13 @@ where
     }
 }
 
-impl<R> From<IcedRenderElement<R>> for CosmicElement<R>
+impl<R> From<UiRenderElement<R>> for CosmicElement<R>
 where
     R: AsGlowRenderer,
     R::TextureId: Send + 'static,
     CosmicMappedRenderElement<R>: RenderElement<R>,
 {
-    fn from(value: IcedRenderElement<R>) -> Self {
+    fn from(value: UiRenderElement<R>) -> Self {
         Self::Zoom(value)
     }
 }

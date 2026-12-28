@@ -2,8 +2,8 @@ use crate::{
     backend::render::element::AsGlowRenderer,
     state::State,
     utils::{
-        iced::{IcedElementInternal, IcedRenderElement},
         prelude::*,
+        ui::{UiElementInternal, UiRenderElement},
     },
 };
 use calloop::LoopHandle;
@@ -131,8 +131,8 @@ impl fmt::Debug for CosmicMapped {
 pub struct CosmicMappedKey(CosmicMappedKeyInner);
 #[derive(Clone, Debug)]
 enum CosmicMappedKeyInner {
-    Window(Weak<Mutex<IcedElementInternal<CosmicWindowInternal>>>),
-    Stack(Weak<Mutex<IcedElementInternal<CosmicStackInternal>>>),
+    Window(Weak<Mutex<UiElementInternal<CosmicWindowInternal>>>),
+    Stack(Weak<Mutex<UiElementInternal<CosmicStackInternal>>>),
 }
 
 impl Hash for CosmicMappedKey {
@@ -914,14 +914,6 @@ impl CosmicMapped {
         }
     }
 
-    pub(crate) fn force_redraw(&self) {
-        match &self.element {
-            CosmicMappedInternal::Window(w) => w.force_redraw(),
-            CosmicMappedInternal::Stack(s) => s.force_redraw(),
-            CosmicMappedInternal::_GenericCatcher(_) => {}
-        }
-    }
-
     pub fn key(&self) -> CosmicMappedKey {
         CosmicMappedKey(match &self.element {
             CosmicMappedInternal::Stack(stack) => {
@@ -1146,7 +1138,7 @@ where
     GrabbedWindow(RescaleRenderElement<self::window::CosmicWindowRenderElement<R>>),
     FocusIndicator(crate::backend::render::hollow::HollowShaderElement),
     Overlay(PixelShaderElement),
-    StackHoverIndicator(IcedRenderElement<R>),
+    StackHoverIndicator(UiRenderElement<R>),
     #[cfg(feature = "debug")]
     Egui(TextureRenderElement<GlesTexture>),
 }
@@ -1611,13 +1603,13 @@ where
     }
 }
 
-impl<R> From<IcedRenderElement<R>> for CosmicMappedRenderElement<R>
+impl<R> From<UiRenderElement<R>> for CosmicMappedRenderElement<R>
 where
     R: AsGlowRenderer,
     R::TextureId: 'static,
     CosmicMappedRenderElement<R>: RenderElement<R>,
 {
-    fn from(elem: IcedRenderElement<R>) -> Self {
+    fn from(elem: UiRenderElement<R>) -> Self {
         CosmicMappedRenderElement::StackHoverIndicator(elem)
     }
 }

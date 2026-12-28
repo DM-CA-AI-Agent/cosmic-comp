@@ -18,11 +18,10 @@ pub enum ZoomBarMessage {
     Close,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ZoomBar {
     pub level: SharedString,
     pub increment: SharedString,
-    pub frosted: bool,
 }
 
 impl View for ZoomBar {
@@ -30,7 +29,7 @@ impl View for ZoomBar {
 
     fn render(&self, ui: &mut Ui<ZoomBarMessage>, cx: &App) -> AnyElement {
         let theme = ui.theme();
-        let component = &theme.background(self.frosted).component;
+        let component = &theme.background(theme.frosted_system_interface).component;
         let on = rgba(component.on);
         let divider = || div().w(px(1.0)).h_full().bg(rgba(component.divider));
         let mut button = |id: u32, message, content: AnyElement| {

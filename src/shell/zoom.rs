@@ -1,13 +1,8 @@
 use std::{sync::Mutex, time::Instant};
 
 use calloop::LoopHandle;
-use cosmic::{
-    Apply,
-    iced::{Alignment, Background, Border, Length},
-    theme,
-    widget::{self, icon::Named},
-};
 use cosmic_comp_config::{ZoomConfig, ZoomMovement};
+use cosmic_comp_ui::views::{ZoomBar, ZoomBarMessage};
 use cosmic_config::ConfigSet;
 use keyframe::{ease, functions::Linear};
 use smithay::{
@@ -48,9 +43,9 @@ use crate::{
     shell::grabs::GrabType,
     state::State,
     utils::{
-        iced::{IcedElement, IcedRenderElement, Program},
         prelude::*,
         tween::EasePoint,
+        ui::{Program, Rect, UiElement, UiRenderElement},
     },
 };
 
@@ -93,7 +88,7 @@ impl OutputZoomState {
         let output_geometry = output.geometry().to_f64();
 
         let program = ZoomProgram::new(level, movement, increment);
-        let element = IcedElement::new(program, Size::default(), loop_handle, theme);
+        let element = UiElement::new(program, Size::default(), loop_handle, theme);
         let mut size = element.minimum_size();
         size.w = size.w.min(output_geometry.size.w.round() as i32);
         element.set_activate(true);
@@ -171,18 +166,15 @@ impl OutputZoomState {
         self.previous_level = animate.then_some((self.animating_level(), Instant::now()));
         self.level = level;
         self.element.set_additional_scale(level.min(4.));
-        self.element.queue_message(ZoomMessage::Update {
-            level,
-            movement,
-            increment,
-        });
+        self.element
+            .with_program(|program| program.set(level, movement, increment));
     }
 
     fn render<R>(
         &mut self,
         renderer: &mut R,
         output: &Output,
-        push: &mut dyn FnMut(IcedRenderElement<R>),
+        push: &mut dyn FnMut(UiRenderElement<R>),
     ) where
         R: AsGlowRenderer + ImportMem,
         R::TextureId: Send + Clone + 'static,
@@ -395,7 +387,7 @@ impl ZoomState {
         None
     }
 
-    pub fn render<R>(renderer: &mut R, output: &Output, push: &mut dyn FnMut(IcedRenderElement<R>))
+    pub fn render<R>(renderer: &mut R, output: &Output, push: &mut dyn FnMut(UiRenderElement<R>))
     where
         R: AsGlowRenderer + ImportMem,
         R::TextureId: Send + Clone + 'static,
@@ -427,27 +419,13 @@ fn global_pos_to_screen_space(
     relative_to_zoom_geo.upscale(level)
 }
 
-pub type ZoomElement = IcedElement<ZoomProgram>;
+pub type ZoomElement = UiElement<ZoomProgram>;
 
 pub struct ZoomProgram {
     level: f64,
     increments: Vec<u32>,
     increment_idx: usize,
     movement: ZoomMovement,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ZoomMessage {
-    Decrease,
-    Increase,
-    Increment,
-    More,
-    Close,
-    Update {
-        level: f64,
-        increment: u32,
-        movement: ZoomMovement,
-    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -474,74 +452,45 @@ impl ZoomProgram {
             movement,
         }
     }
+
+    /// Shows a new zoom level and settings.
+    fn set(&mut self, level: f64, movement: ZoomMovement, increment: u32) {
+        self.level = level;
+        self.movement = movement;
+
+        if let Some(pos) = self.increments.iter().position(|val| *val == increment) {
+            self.increment_idx = pos;
+        } else {
+            let mut increments = ZoomConfig::ZOOM_INCREMENT_PRESETS.to_vec();
+            if !increments.contains(&increment) {
+                increments.push(increment);
+            }
+            increments.sort();
+            self.increment_idx = increments.iter().position(|val| *val == increment).unwrap();
+            self.increments = increments;
+        }
+    }
 }
 
 impl Program for ZoomProgram {
-    type Message = ZoomMessage;
+    type View = ZoomBar;
 
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        widget::row::with_children([
-            widget::button::icon(Named::new("list-remove-symbolic").size(16).prefer_svg(true))
-                .on_press(ZoomMessage::Decrease)
-                .into(),
-            widget::text(format!("{}%", (self.level * 100.).round()))
-                .align_y(Alignment::Center)
-                .width(Length::Shrink)
-                .into(),
-            widget::button::icon(Named::new("list-add-symbolic").size(16).prefer_svg(true))
-                .on_press(ZoomMessage::Increase)
-                .into(),
-            widget::divider::vertical::default().into(),
-            widget::button::text(format!("{}%", self.increments[self.increment_idx]))
-                .trailing_icon(Named::new("pan-down-symbolic").size(16).prefer_svg(true))
-                .on_press(ZoomMessage::Increment)
-                .class(theme::Button::MenuFolder)
-                .into(),
-            widget::button::icon(Named::new("view-more-symbolic").size(16).prefer_svg(true))
-                .on_press(ZoomMessage::More)
-                .into(),
-            widget::divider::vertical::default().into(),
-            widget::button::icon(
-                Named::new("window-close-symbolic")
-                    .size(16)
-                    .prefer_svg(true),
-            )
-            .on_press(ZoomMessage::Close)
-            .into(),
-        ])
-        .spacing(8.)
-        .height(Length::Fixed(32.))
-        .width(Length::Shrink)
-        .align_y(Alignment::Center)
-        .apply(widget::container)
-        .padding(8)
-        .class(theme::Container::custom(|theme| {
-            let cosmic = theme.cosmic();
-            let component = &cosmic.background(theme.transparent).component;
-            widget::container::Style {
-                snap: true,
-                icon_color: Some(component.on.into()),
-                text_color: Some(component.on.into()),
-                background: Some(Background::Color(component.base.into())),
-                border: Border {
-                    radius: cosmic.radius_s().into(),
-                    width: 1.0,
-                    color: component.divider.into(),
-                },
-                shadow: Default::default(),
-            }
-        }))
-        .into()
+    fn view(&self) -> Option<ZoomBar> {
+        Some(ZoomBar {
+            level: format!("{}%", (self.level * 100.).round()).into(),
+            increment: format!("{}%", self.increments[self.increment_idx]).into(),
+        })
     }
 
     fn update(
         &mut self,
-        message: Self::Message,
+        message: ZoomBarMessage,
+        _under: Option<Rect>,
         loop_handle: &LoopHandle<'static, State>,
         last_seat: Option<&(Seat<State>, Serial)>,
-    ) -> cosmic::Task<Self::Message> {
+    ) {
         match message {
-            ZoomMessage::Decrease => {
+            ZoomBarMessage::Decrease => {
                 let _ = loop_handle.insert_idle(|state| {
                     let seat = state.common.shell.read().seats.last_active().clone();
                     let increment =
@@ -550,7 +499,7 @@ impl Program for ZoomProgram {
                     state.update_zoom(&seat, -increment, true);
                 });
             }
-            ZoomMessage::Increase => {
+            ZoomBarMessage::Increase => {
                 let _ = loop_handle.insert_idle(|state| {
                     let seat = state.common.shell.read().seats.last_active().clone();
                     let increment =
@@ -559,7 +508,7 @@ impl Program for ZoomProgram {
                     state.update_zoom(&seat, increment, true);
                 });
             }
-            ZoomMessage::More => {
+            ZoomBarMessage::More => {
                 let movement = self.movement;
                 if let Some((seat, serial)) = last_seat.cloned() {
                     let _ = loop_handle.insert_idle(move |state| {
@@ -738,7 +687,7 @@ impl Program for ZoomProgram {
                     });
                 }
             }
-            ZoomMessage::Increment => {
+            ZoomBarMessage::Increment => {
                 if let Some((seat, serial)) = last_seat.cloned() {
                     let increments = self.increments.clone();
                     let _ = loop_handle.insert_idle(move |state| {
@@ -837,7 +786,7 @@ impl Program for ZoomProgram {
                     });
                 }
             }
-            ZoomMessage::Close => {
+            ZoomBarMessage::Close => {
                 let _ = loop_handle.insert_idle(|state| {
                     state
                         .common
@@ -854,36 +803,14 @@ impl Program for ZoomProgram {
                     state.common.update_config();
                 });
             }
-            ZoomMessage::Update {
-                level,
-                increment,
-                movement,
-            } => {
-                self.level = level;
-                self.movement = movement;
-
-                if let Some(pos) = self.increments.iter().position(|val| *val == increment) {
-                    self.increment_idx = pos;
-                } else {
-                    let mut increments = ZoomConfig::ZOOM_INCREMENT_PRESETS.to_vec();
-                    if !increments.contains(&increment) {
-                        increments.push(increment);
-                    }
-                    increments.sort();
-                    self.increment_idx =
-                        increments.iter().position(|val| *val == increment).unwrap();
-                    self.increments = increments;
-                }
-            }
         }
-        cosmic::Task::none()
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ZoomFocusTarget {
     Main(ZoomElement),
-    Menu(IcedElement<ContextMenu>),
+    Menu(UiElement<ContextMenu>),
 }
 
 impl From<ZoomElement> for ZoomFocusTarget {
@@ -892,8 +819,8 @@ impl From<ZoomElement> for ZoomFocusTarget {
     }
 }
 
-impl From<IcedElement<ContextMenu>> for ZoomFocusTarget {
-    fn from(value: IcedElement<ContextMenu>) -> Self {
+impl From<UiElement<ContextMenu>> for ZoomFocusTarget {
+    fn from(value: UiElement<ContextMenu>) -> Self {
         ZoomFocusTarget::Menu(value)
     }
 }

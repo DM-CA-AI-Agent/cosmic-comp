@@ -4,16 +4,7 @@ use std::{
 };
 
 use calloop::LoopHandle;
-use cosmic::{
-    Apply as _, Task,
-    iced::{
-        Alignment, Background,
-        core::{Border, Length, Rectangle as IcedRectangle},
-        widget::{Row, text::Style as TextStyle},
-    },
-    theme,
-    widget::{self, button, divider, icon::from_name, menu::menu_column::MenuColumn, space, text},
-};
+use cosmic_comp_ui::views::{Menu, MenuEntry, MenuMessage};
 use smithay::{
     backend::{
         input::{ButtonState, InputTime, TabletToolDescriptor, TouchSlot},
@@ -54,15 +45,14 @@ use crate::{
     shell::{SeatExt, focus::target::PointerFocusTarget, grabs::GrabType},
     state::State,
     utils::{
-        iced::{IcedElement, IcedRenderElement, Program},
         prelude::*,
+        ui::{Program, Rect, UiElement, UiRenderElement},
     },
 };
 
 use super::{GrabStartData, ResizeEdge};
 
 mod default;
-mod item;
 pub use self::default::*;
 
 pub struct MenuGrabState {
@@ -77,7 +67,7 @@ impl MenuGrabState {
         &self,
         renderer: &mut R,
         output: &Output,
-        push: &mut dyn FnMut(IcedRenderElement<R>),
+        push: &mut dyn FnMut(UiRenderElement<R>),
     ) where
         R: AsGlowRenderer + ImportMem,
         R::TextureId: Send + Clone + 'static,
@@ -235,34 +225,18 @@ impl ContextMenu {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum Message {
-    ItemEntered(usize, IcedRectangle<f32>),
-    ItemPressed(usize),
-    ItemLeft(usize, IcedRectangle<f32>),
-}
-
-impl item::CursorEvents for Message {
-    fn cursor_entered(idx: usize, bounds: IcedRectangle<f32>) -> Self {
-        Message::ItemEntered(idx, bounds)
-    }
-
-    fn cursor_left(idx: usize, bounds: IcedRectangle<f32>) -> Self {
-        Message::ItemLeft(idx, bounds)
-    }
-}
-
 impl Program for ContextMenu {
-    type Message = Message;
+    type View = Menu;
 
     fn update(
         &mut self,
-        message: Self::Message,
+        message: MenuMessage,
+        under: Option<Rect>,
         loop_handle: &LoopHandle<'static, crate::state::State>,
         last_seat: Option<&(Seat<State>, Serial)>,
-    ) -> Task<Self::Message> {
+    ) {
         match message {
-            Message::ItemPressed(idx) => {
+            MenuMessage::Pressed(idx) => {
                 if let Some(Item::Entry { on_press, .. }) = self.items.get_mut(idx) {
                     (on_press)(loop_handle);
                     self.selected = true;
@@ -270,7 +244,10 @@ impl Program for ContextMenu {
                 // TODO: If Submenu, then also expand on "Pressed" for touch events.
                 // But right now we don't have any touch responsive menus with submenus
             }
-            Message::ItemEntered(idx, bounds) => {
+            MenuMessage::Entered(idx) => {
+                let Some(bounds) = under else {
+                    return;
+                };
                 if let Some(Item::Submenu { items, .. }) = self.items.get_mut(idx)
                     && let Some((seat, _)) = last_seat.cloned()
                 {
@@ -289,7 +266,7 @@ impl Program for ContextMenu {
                             let position = elements.last().unwrap().position;
                             let mut theme = state.common.theme.clone();
                             theme.transparent = theme.cosmic().frosted_system_interface;
-                            let element = IcedElement::new(
+                            let element = UiElement::new(
                                 ContextMenu::new(items),
                                 Size::default(),
                                 state.common.event_loop_handle.clone(),
@@ -364,7 +341,7 @@ impl Program for ContextMenu {
                     });
                 }
             }
-            Message::ItemLeft(idx, _) => {
+            MenuMessage::Left(idx) => {
                 if let Some(Item::Submenu { .. }) = self.items.get_mut(idx)
                     && let Some((seat, _)) = last_seat.cloned()
                 {
@@ -383,132 +360,41 @@ impl Program for ContextMenu {
                     });
                 }
             }
-        };
-
-        Task::none()
+        }
     }
 
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        let width = self.row_width.map(Length::Fixed).unwrap_or(Length::Shrink);
-        let mode = match width {
-            Length::Shrink => Length::Shrink,
-            _ => Length::Fill,
-        };
-
-        MenuColumn::with_children(self.items.iter().enumerate().map(|(idx, item)| {
-            match item {
-                Item::Separator => divider::horizontal::light()
-                    .class(theme::Rule::Default)
-                    .into(),
-                Item::Submenu { title, .. } => Row::with_children([
-                    space().width(16).into(),
-                    text::body(title).width(mode).into(),
-                    from_name("go-next-symbolic")
-                        .size(16)
-                        .prefer_svg(true)
-                        .icon()
-                        .into(),
-                ])
-                .spacing(8)
-                .width(width)
-                .padding([8, 16])
-                .align_y(Alignment::Center)
-                .apply(|row| item::SubmenuItem::new(row, idx))
-                .style(theme::Button::MenuItem)
-                .into(),
+    fn view(&self) -> Option<Menu> {
+        let entries = self
+            .items
+            .iter()
+            .map(|item| match item {
+                Item::Separator => MenuEntry::Separator,
+                Item::Submenu { title, .. } => MenuEntry::Submenu {
+                    title: title.clone().into(),
+                },
                 Item::Entry {
                     title,
                     shortcut,
                     toggled,
                     disabled,
                     ..
-                } => {
-                    let mut components = vec![
-                        if *toggled {
-                            from_name("object-select-symbolic")
-                                .size(16)
-                                .prefer_svg(true)
-                                .icon()
-                                .class(theme::Svg::custom(|theme| widget::svg::Style {
-                                    color: Some(theme.cosmic().accent.base.into()),
-                                }))
-                                .into()
-                        } else {
-                            space().width(16).into()
-                        },
-                        text::body(title)
-                            .width(mode)
-                            .class(if *disabled {
-                                theme::Text::Custom(|theme| {
-                                    let mut color = theme.cosmic().background(false).component.on;
-                                    color.alpha *= 0.5;
-                                    TextStyle {
-                                        color: Some(color.into()),
-                                        ..Default::default()
-                                    }
-                                })
-                            } else {
-                                theme::Text::Default
-                            })
-                            .into(),
-                        space().width(16).into(),
-                    ];
-                    if let Some(shortcut) = shortcut.as_ref() {
-                        components.push(
-                            text::body(shortcut)
-                                .align_x(Alignment::End)
-                                .width(Length::Shrink)
-                                .class(theme::Text::Custom(|theme| {
-                                    let mut color = theme.cosmic().background(false).component.on;
-                                    color.alpha *= 0.75;
-                                    TextStyle {
-                                        color: Some(color.into()),
-                                        ..Default::default()
-                                    }
-                                }))
-                                .into(),
-                        );
-                    }
-
-                    Row::with_children(components)
-                        .spacing(8)
-                        .width(mode)
-                        .align_y(Alignment::Center)
-                        .apply(button::custom)
-                        .width(width)
-                        .padding([8, 16])
-                        .on_press_maybe((!disabled).then_some(Message::ItemPressed(idx)))
-                        .class(theme::Button::MenuItem)
-                        .into()
-                }
-            }
-        }))
-        .width(Length::Shrink)
-        .apply(widget::container)
-        .padding(1)
-        .class(theme::Container::custom(|theme| {
-            let cosmic = theme.cosmic();
-            let component = &cosmic.background(theme.cosmic().frosted_windows).component;
-            widget::container::Style {
-                snap: true,
-                icon_color: Some(cosmic.accent.base.into()),
-                text_color: Some(component.on.into()),
-                background: Some(Background::Color(component.base.into())),
-                border: Border {
-                    radius: cosmic.radius_s().into(),
-                    width: 1.0,
-                    color: component.divider.into(),
+                } => MenuEntry::Entry {
+                    title: title.clone().into(),
+                    shortcut: shortcut.clone().map(Into::into),
+                    toggled: *toggled,
+                    disabled: *disabled,
                 },
-                shadow: Default::default(),
-            }
-        }))
-        .width(Length::Shrink)
-        .into()
+            })
+            .collect();
+        Some(Menu {
+            entries,
+            width: self.row_width,
+        })
     }
 }
 
 pub struct Element {
-    iced: IcedElement<ContextMenu>,
+    iced: UiElement<ContextMenu>,
     position: Point<i32, Global>,
     pointer_entered: bool,
     touch_entered: Option<TouchSlot>,
@@ -1268,7 +1154,7 @@ impl MenuGrab {
         theme: cosmic::Theme,
     ) -> MenuGrab {
         let items = items.collect::<Vec<_>>();
-        let element = IcedElement::new(ContextMenu::new(items), Size::default(), handle, theme);
+        let element = UiElement::new(ContextMenu::new(items), Size::default(), handle, theme);
         let min_size = element.minimum_size();
         element.with_program(|p| {
             p.row_width = Some(min_size.w as f32);
