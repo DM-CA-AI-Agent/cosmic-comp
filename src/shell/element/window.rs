@@ -1,4 +1,5 @@
 use crate::backend::render::hollow::HollowShaderElement;
+use crate::config::toolkit::COSMIC_TK;
 use crate::{
     backend::render::{
         IndicatorShader, Key, Usage, cursor::CursorState, element::AsGlowRenderer,
@@ -92,7 +93,7 @@ pub struct CosmicWindowInternal {
     pointer_entered: Option<Focus>,
     last_title: String,
     tiled: bool,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance_conf: AppearanceConfig,
 }
 
@@ -183,7 +184,7 @@ impl CosmicWindow {
     pub fn new(
         window: impl Into<CosmicSurface>,
         handle: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
         appearance: AppearanceConfig,
     ) -> CosmicWindow {
         let window = window.into();
@@ -602,7 +603,7 @@ impl CosmicWindow {
         }
     }
 
-    pub(crate) fn set_theme(&self, mut theme: cosmic::Theme) {
+    pub(crate) fn set_theme(&self, mut theme: crate::theme::Theme) {
         theme.transparent = theme.cosmic().frosted_windows;
         self.0.with_program(|p| {
             p.theme = theme.clone();
@@ -853,8 +854,8 @@ impl Decorations<CosmicWindowInternal, Header> for DefaultDecorations {
             focused: win.window.is_activated(false),
             maximized,
             sharp_corners: maximized || (win.is_tiled() && !win.appearance_conf.clip_tiled_windows),
-            minimize_button: cosmic::config::show_minimize(),
-            maximize_button: cosmic::config::show_maximize(),
+            minimize_button: COSMIC_TK.read().unwrap().show_minimize,
+            maximize_button: COSMIC_TK.read().unwrap().show_maximize,
         }
     }
 }

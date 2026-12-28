@@ -282,7 +282,7 @@ pub struct Common {
     pub xwayland_ei: crate::xwayland_ei::XwaylandEiAccess,
 
     pub kiosk_child: Option<Child>,
-    pub theme: cosmic::Theme,
+    pub theme: crate::theme::Theme,
 
     // wayland state
     pub compositor_state: CompositorState,
@@ -813,7 +813,7 @@ impl State {
                 xwayland_ei: Default::default(),
 
                 kiosk_child: None,
-                theme: cosmic::theme::system_preference(),
+                theme: crate::theme::Theme::system_preference(),
 
                 compositor_state,
                 corner_radius_state,

@@ -14,7 +14,7 @@ use std::{
     time::Instant,
 };
 
-use cosmic::Theme;
+use crate::theme::Theme;
 use cosmic_comp_ui::{Button, Pointer, Request, View, draw};
 use ordered_float::OrderedFloat;
 use smithay::{

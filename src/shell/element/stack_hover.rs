@@ -23,7 +23,7 @@ impl StackHover {
     pub fn new(
         evlh: LoopHandle<'static, crate::state::State>,
         size: Size<i32, Logical>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> StackHover {
         theme.transparent = theme.cosmic().frosted_system_interface;
 

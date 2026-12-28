@@ -180,6 +180,7 @@ impl Host {
             let content = content.clone();
             move |cx| {
                 regions.borrow_mut().clear();
+                crate::style::set_icon_theme(&theme.icon_theme);
                 let mut ui = Ui::new(theme.clone(), hovered, pressed, regions.clone());
                 let drawn = view.render(&mut ui, cx);
                 ui.root(drawn, requested.is_none(), content.clone())

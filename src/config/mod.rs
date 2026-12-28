@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use self::toolkit::CosmicTk;
 use crate::{
     input::InputBackendId,
     shell::Shell,
@@ -44,9 +45,9 @@ use tracing::{error, warn};
 
 mod input_config;
 pub mod key_bindings;
+pub mod toolkit;
 mod types;
 
-use cosmic::config::CosmicTk;
 pub use cosmic_comp_config::EdidProduct;
 use cosmic_comp_config::{
     ActivationPolicy, AppearanceConfig, CosmicCompConfig, CursorHideConfig, DecorationPreference,
@@ -205,7 +206,7 @@ impl Config {
         }
 
         // Listen for updates to the toolkit config
-        if let Ok(tk_config) = cosmic_config::Config::new("com.system76.CosmicTk", 1) {
+        if let Ok(tk_config) = cosmic_config::Config::new(toolkit::ID, CosmicTk::VERSION) {
             fn handle_new_toolkit_config(config: CosmicTk, state: &mut State) {
                 let mut workspace_guard = state.common.workspace_state.update();
                 state.common.shell.write().update_toolkit(

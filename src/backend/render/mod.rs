@@ -48,7 +48,7 @@ use crate::{
     },
 };
 
-use cosmic::Theme;
+use crate::theme::Theme;
 use smithay::{
     backend::{
         allocator::Fourcc,

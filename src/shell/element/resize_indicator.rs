@@ -38,7 +38,7 @@ impl ResizeIndicator {
         direction: ResizeDirection,
         config: &Config,
         evlh: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> ResizeIndicator {
         theme.transparent = theme.cosmic().frosted_system_interface;
         let direction = Arc::new(Mutex::new(direction));

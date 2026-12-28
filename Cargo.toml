@@ -19,6 +19,7 @@ cosmic-comp-config = { path = "cosmic-comp-config", features = [
     "output",
 ] }
 cosmic-comp-ipc = { path = "cosmic-comp-ipc" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", default-features = false }
 cosmic-config = { git = "https://github.com/pop-os/libcosmic", features = [
     "calloop",
     "macro",
@@ -41,7 +42,6 @@ i18n-embed = { version = "0.16", features = [
 i18n-embed-fl = "0.10"
 indexmap = "2.13"
 keyframe = "1.1.1"
-libcosmic = { git = "https://github.com/pop-os/libcosmic", default-features = false }
 libseat = { version = "0.2.3", features = ["custom_logger"] }
 libsystemd = { version = "0.7", optional = true }
 log-panics = { version = "2", features = ["with-backtrace"] }

@@ -22,7 +22,7 @@ pub struct SwapIndicator {
 impl SwapIndicator {
     pub fn new(
         evlh: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> SwapIndicator {
         theme.transparent = theme.cosmic().frosted_system_interface;
         SwapIndicator {

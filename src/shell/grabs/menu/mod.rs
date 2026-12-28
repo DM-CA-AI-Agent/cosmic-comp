@@ -95,7 +95,7 @@ impl MenuGrabState {
         self.screen_space_relative.is_some()
     }
 
-    pub fn set_theme(&self, theme: cosmic::Theme) {
+    pub fn set_theme(&self, theme: crate::theme::Theme) {
         for element in &*self.elements.lock().unwrap() {
             element.iced.set_theme(theme.clone())
         }
@@ -1151,7 +1151,7 @@ impl MenuGrab {
         alignment: MenuAlignment,
         screen_space_relative: Option<f64>,
         handle: LoopHandle<'static, crate::state::State>,
-        theme: cosmic::Theme,
+        theme: crate::theme::Theme,
     ) -> MenuGrab {
         let items = items.collect::<Vec<_>>();
         let element = UiElement::new(ContextMenu::new(items), Size::default(), handle, theme);

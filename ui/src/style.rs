@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use std::{
+    cell::RefCell,
     collections::HashMap,
     path::Path,
     sync::{Arc, Mutex, PoisonError},
@@ -39,19 +40,32 @@ enum Icon {
     Missing,
 }
 
-/// Finds and reads the icon `name` in the COSMIC icon theme. Done once per name.
+thread_local! {
+    static ICON_THEME: RefCell<String> = RefCell::new("Cosmic".to_owned());
+}
+
+/// Looks up icons in the theme `name` from here on.
+pub(crate) fn set_icon_theme(name: &str) {
+    ICON_THEME.with_borrow_mut(|theme| name.clone_into(theme));
+}
+
+/// Finds and reads the icon `name` in the user's icon theme. Done once per theme
+/// and name.
 fn load(name: &str, cx: &App) -> Icon {
-    static LOADED: Mutex<Option<HashMap<String, Icon>>> = Mutex::new(None);
+    static LOADED: Mutex<Option<HashMap<(String, String), Icon>>> = Mutex::new(None);
+    let theme = ICON_THEME.with_borrow(String::clone);
     let mut loaded = LOADED.lock().unwrap_or_else(PoisonError::into_inner);
     loaded
         .get_or_insert_default()
-        .entry(name.to_owned())
+        .entry((theme.clone(), name.to_owned()))
         .or_insert_with(|| {
-            let Some(path) = cosmic_freedesktop_icons::lookup(name)
-                .with_theme("Cosmic")
-                .with_size(64)
-                .find()
-            else {
+            let find = |theme: &str| {
+                cosmic_freedesktop_icons::lookup(name)
+                    .with_theme(theme)
+                    .with_size(64)
+                    .find()
+            };
+            let Some(path) = find(&theme).or_else(|| find("Cosmic")) else {
                 return Icon::Missing;
             };
             if name.ends_with("-symbolic") && path.extension().is_some_and(|ext| ext == "svg") {

@@ -107,7 +107,7 @@ pub struct CosmicStackInternal {
     geometry: Option<Rectangle<i32, Global>>,
     mask: Option<tiny_skia::Mask>,
     tiled: bool,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance_conf: AppearanceConfig,
 }
 
@@ -165,7 +165,7 @@ impl CosmicStack {
     pub fn new<I: Into<CosmicSurface>>(
         windows: impl Iterator<Item = I>,
         handle: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
         appearance: AppearanceConfig,
     ) -> CosmicStack {
         theme.transparent = theme.cosmic().frosted_windows;
@@ -800,7 +800,7 @@ impl CosmicStack {
         );
     }
 
-    pub(crate) fn set_theme(&self, mut theme: cosmic::Theme) {
+    pub(crate) fn set_theme(&self, mut theme: crate::theme::Theme) {
         theme.transparent = theme.cosmic().frosted_windows;
         self.0.with_program(|p| {
             p.theme = theme.clone();

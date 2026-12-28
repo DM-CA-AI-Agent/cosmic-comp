@@ -543,7 +543,7 @@ impl CosmicMapped {
     pub fn convert_to_stack(
         &mut self,
         (output, overlap): (&Output, Rectangle<i32, Logical>),
-        theme: cosmic::Theme,
+        theme: crate::theme::Theme,
         appearance: AppearanceConfig,
     ) {
         if let CosmicMappedInternal::Window(window) = &self.element {
@@ -568,7 +568,7 @@ impl CosmicMapped {
         &mut self,
         surface: CosmicSurface,
         (output, overlap): (&Output, Rectangle<i32, Logical>),
-        theme: cosmic::Theme,
+        theme: crate::theme::Theme,
         appearance: AppearanceConfig,
     ) {
         let handle = self.loop_handle();
@@ -898,7 +898,7 @@ impl CosmicMapped {
         }
     }
 
-    pub(crate) fn update_theme(&self, theme: cosmic::Theme) {
+    pub(crate) fn update_theme(&self, theme: crate::theme::Theme) {
         match &self.element {
             CosmicMappedInternal::Window(w) => w.set_theme(theme),
             CosmicMappedInternal::Stack(s) => s.set_theme(theme),

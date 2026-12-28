@@ -80,7 +80,7 @@ impl OutputZoomState {
         increment: u32,
         movement: ZoomMovement,
         loop_handle: LoopHandle<'static, State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> OutputZoomState {
         theme.transparent = theme.cosmic().frosted_system_interface;
         let cursor_position = seat.get_pointer().unwrap().current_location().as_global();
