@@ -10,8 +10,8 @@ description = "The compositor's own window headers, tab bars and menus, drawn wi
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 tracing = "0.1"
-gpui = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "afe5d528ef8883c23f7c44e1e02347c46fe06a61" }
-gpui_platform = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "afe5d528ef8883c23f7c44e1e02347c46fe06a61", features = ["headless-renderer", "text-system"] }
+gpui = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "a0711432dc881eea8348e6035933ea27e43c7452" }
+gpui_platform = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "a0711432dc881eea8348e6035933ea27e43c7452", features = ["headless-renderer", "text-system"] }
 cosmic-theme = { git = "https://github.com/pop-os/libcosmic", default-features = false }
 cosmic-freedesktop-icons = { git = "https://github.com/pop-os/freedesktop-icons" }
 
