@@ -5,19 +5,11 @@ use crate::{
     config::Config,
     fl,
     shell::grabs::ResizeEdge,
-    utils::iced::{IcedElement, IcedRenderElement, Program},
+    utils::ui::{Program, UiElement, UiRenderElement},
 };
 
 use calloop::LoopHandle;
-use cosmic::{
-    Apply,
-    iced::{
-        Alignment,
-        core::{Background, Border, Color, Length},
-    },
-    theme,
-    widget::{container, icon::from_name, row, space, text},
-};
+use cosmic_comp_ui::views::{Arrow, ResizeHint};
 use cosmic_settings_config::shortcuts::action::{Action, ResizeDirection};
 use smithay::{
     backend::renderer::ImportMem,
@@ -32,11 +24,11 @@ pub struct ResizeIndicator {
     direction: Arc<Mutex<ResizeDirection>>,
     size: Size<i32, Logical>,
 
-    center_elem: IcedElement<ResizeIndicatorInternal>,
-    left_elem: IcedElement<ResizeIndicatorArrow>,
-    top_elem: IcedElement<ResizeIndicatorArrow>,
-    right_elem: IcedElement<ResizeIndicatorArrow>,
-    down_elem: IcedElement<ResizeIndicatorArrow>,
+    center_elem: UiElement<ResizeIndicatorInternal>,
+    left_elem: UiElement<ResizeIndicatorArrow>,
+    top_elem: UiElement<ResizeIndicatorArrow>,
+    right_elem: UiElement<ResizeIndicatorArrow>,
+    down_elem: UiElement<ResizeIndicatorArrow>,
 }
 
 const ARROW_SIZE: i32 = 36;
@@ -46,7 +38,7 @@ impl ResizeIndicator {
         direction: ResizeDirection,
         config: &Config,
         evlh: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> ResizeIndicator {
         theme.transparent = theme.cosmic().frosted_system_interface;
         let direction = Arc::new(Mutex::new(direction));
@@ -55,7 +47,7 @@ impl ResizeIndicator {
             edges: ResizeEdge::all(),
             direction: direction.clone(),
             size: Size::default(),
-            center_elem: IcedElement::new(
+            center_elem: UiElement::new(
                 ResizeIndicatorInternal {
                     shortcut1: config
                         .shortcuts
@@ -80,7 +72,7 @@ impl ResizeIndicator {
                 evlh.clone(),
                 theme.clone(),
             ),
-            left_elem: IcedElement::new(
+            left_elem: UiElement::new(
                 ResizeIndicatorArrow {
                     direction: direction.clone(),
                     icon_outwards: "go-previous-symbolic",
@@ -90,7 +82,7 @@ impl ResizeIndicator {
                 evlh.clone(),
                 theme.clone(),
             ),
-            top_elem: IcedElement::new(
+            top_elem: UiElement::new(
                 ResizeIndicatorArrow {
                     direction: direction.clone(),
                     icon_outwards: "go-up-symbolic",
@@ -100,7 +92,7 @@ impl ResizeIndicator {
                 evlh.clone(),
                 theme.clone(),
             ),
-            right_elem: IcedElement::new(
+            right_elem: UiElement::new(
                 ResizeIndicatorArrow {
                     direction: direction.clone(),
                     icon_outwards: "go-next-symbolic",
@@ -110,7 +102,7 @@ impl ResizeIndicator {
                 evlh.clone(),
                 theme.clone(),
             ),
-            down_elem: IcedElement::new(
+            down_elem: UiElement::new(
                 ResizeIndicatorArrow {
                     direction,
                     icon_outwards: "go-down-symbolic",
@@ -136,8 +128,8 @@ impl ResizeIndicator {
         location: Point<i32, Physical>,
         scale: Scale<f64>,
         alpha: f32,
-        push_above: &mut dyn FnMut(IcedRenderElement<R>),
-        mut push_below: Option<&mut dyn FnMut(IcedRenderElement<R>)>,
+        push_above: &mut dyn FnMut(UiRenderElement<R>),
+        mut push_below: Option<&mut dyn FnMut(UiRenderElement<R>)>,
     ) where
         R: AsGlowRenderer + ImportMem,
         R::TextureId: Send + Clone + 'static,
@@ -175,8 +167,7 @@ impl ResizeIndicator {
                 None
             },
         );
-        let mut render = move |elem: &IcedElement<ResizeIndicatorArrow>,
-                               loc: Point<i32, Logical>| {
+        let mut render = move |elem: &UiElement<ResizeIndicatorArrow>, loc: Point<i32, Logical>| {
             elem.push_render_elements(
                 renderer,
                 location + loc.to_physical_precise_round(scale),
@@ -214,10 +205,6 @@ impl ResizeIndicator {
         let mut dir_ref = self.direction.lock().unwrap();
         if *dir_ref != direction {
             *dir_ref = direction;
-            self.left_elem.force_redraw();
-            self.top_elem.force_redraw();
-            self.right_elem.force_redraw();
-            self.down_elem.force_redraw();
         }
     }
 
@@ -249,46 +236,15 @@ pub struct ResizeIndicatorInternal {
 }
 
 impl Program for ResizeIndicatorInternal {
-    type Message = ();
+    type View = ResizeHint;
 
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        row([
-            text::heading(&self.shortcut1).into(),
-            text::body(fl!("grow-window")).into(),
-            space::horizontal().width(40).into(),
-            text::heading(&self.shortcut2).into(),
-            text::body(fl!("shrink-window")).into(),
-        ])
-        .apply(container)
-        .align_x(Alignment::Center)
-        .align_y(Alignment::Center)
-        .padding(16)
-        .apply(container)
-        .class(theme::Container::custom(|theme| {
-            let mut background = theme.cosmic().accent_color();
-            if theme.transparent {
-                background.alpha = theme
-                    .cosmic()
-                    .alpha_map
-                    .blurred_alpha(theme.cosmic().frosted);
-            }
-
-            container::Style {
-                snap: true,
-                icon_color: Some(Color::from(theme.cosmic().accent.on)),
-                text_color: Some(Color::from(theme.cosmic().accent.on)),
-                background: Some(Background::Color(background.into())),
-                border: Border {
-                    radius: theme.cosmic().radius_s().into(),
-                    width: 0.0,
-                    color: Color::TRANSPARENT,
-                },
-                shadow: Default::default(),
-            }
-        }))
-        .width(Length::Shrink)
-        .height(Length::Shrink)
-        .into()
+    fn view(&self) -> Option<ResizeHint> {
+        Some(ResizeHint {
+            grow_shortcut: self.shortcut1.clone().into(),
+            grow: fl!("grow-window").into(),
+            shrink_shortcut: self.shortcut2.clone().into(),
+            shrink: fl!("shrink-window").into(),
+        })
     }
 }
 
@@ -299,43 +255,14 @@ pub struct ResizeIndicatorArrow {
 }
 
 impl Program for ResizeIndicatorArrow {
-    type Message = ();
+    type View = Arrow;
 
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        from_name(
-            if *self.direction.lock().unwrap() == ResizeDirection::Outwards {
-                self.icon_outwards
-            } else {
-                self.icon_inwards
-            },
-        )
-        .size(20)
-        .prefer_svg(true)
-        .apply(container)
-        .padding(8)
-        .class(theme::Container::custom(|theme| {
-            let mut background = theme.cosmic().accent_color();
-            if theme.transparent {
-                background.alpha = theme
-                    .cosmic()
-                    .alpha_map
-                    .blurred_alpha(theme.cosmic().frosted);
-            }
-
-            container::Style {
-                snap: true,
-                icon_color: Some(Color::from(theme.cosmic().accent.on)),
-                text_color: Some(Color::from(theme.cosmic().accent.on)),
-                background: Some(Background::Color(background.into())),
-                border: Border {
-                    radius: theme.cosmic().radius_s().into(),
-                    width: 0.0,
-                    color: Color::TRANSPARENT,
-                },
-                shadow: Default::default(),
-            }
-        }))
-        .width(Length::Shrink)
-        .into()
+    fn view(&self) -> Option<Arrow> {
+        let icon = if *self.direction.lock().unwrap() == ResizeDirection::Outwards {
+            self.icon_outwards
+        } else {
+            self.icon_inwards
+        };
+        Some(Arrow { icon })
     }
 }

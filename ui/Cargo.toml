@@ -1,0 +1,19 @@
+[package]
+name = "cosmic-comp-ui"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "The compositor's own window headers, tab bars and menus, drawn with GPUI"
+
+[dependencies]
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+tracing = "0.1"
+gpui = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "a0711432dc881eea8348e6035933ea27e43c7452" }
+gpui_platform = { git = "https://github.com/DM-CA-AI-Agent/gpui", rev = "a0711432dc881eea8348e6035933ea27e43c7452", features = ["headless-renderer", "text-system"] }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", default-features = false }
+cosmic-freedesktop-icons = { git = "https://github.com/pop-os/freedesktop-icons" }
+
+[dev-dependencies]
+png = "0.18"

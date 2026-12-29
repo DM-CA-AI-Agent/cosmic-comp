@@ -1,16 +1,11 @@
 use crate::{
     backend::render::element::AsGlowRenderer,
     fl,
-    utils::iced::{IcedElement, IcedRenderElement, Program},
+    utils::ui::{Program, UiElement, UiRenderElement},
 };
 
 use calloop::LoopHandle;
-use cosmic::{
-    Apply,
-    iced::core::{Alignment, Background, Border, Color, Length},
-    theme,
-    widget::{container, icon::from_name, row, space, text},
-};
+use cosmic_comp_ui::views::Badge;
 use smithay::{
     backend::renderer::ImportMem,
     desktop::space::SpaceElement,
@@ -21,18 +16,18 @@ use smithay::{
 #[derive(Debug, Clone)]
 pub struct SwapIndicator {
     location: Point<i32, Logical>,
-    elem: IcedElement<SwapIndicatorInternal>,
+    elem: UiElement<SwapIndicatorInternal>,
 }
 
 impl SwapIndicator {
     pub fn new(
         evlh: LoopHandle<'static, crate::state::State>,
-        mut theme: cosmic::Theme,
+        mut theme: crate::theme::Theme,
     ) -> SwapIndicator {
         theme.transparent = theme.cosmic().frosted_system_interface;
         SwapIndicator {
             location: Point::default(),
-            elem: IcedElement::new(SwapIndicatorInternal, Size::from((1, 1)), evlh, theme),
+            elem: UiElement::new(SwapIndicatorInternal, Size::from((1, 1)), evlh, theme),
         }
     }
 
@@ -53,8 +48,8 @@ impl SwapIndicator {
         location: Point<i32, Physical>,
         scale: Scale<f64>,
         alpha: f32,
-        push_above: &mut dyn FnMut(IcedRenderElement<R>),
-        push_below: Option<&mut dyn FnMut(IcedRenderElement<R>)>,
+        push_above: &mut dyn FnMut(UiRenderElement<R>),
+        push_below: Option<&mut dyn FnMut(UiRenderElement<R>)>,
     ) where
         R: AsGlowRenderer + ImportMem,
         R::TextureId: Send + Clone + 'static,
@@ -85,48 +80,12 @@ impl SwapIndicator {
 pub struct SwapIndicatorInternal;
 
 impl Program for SwapIndicatorInternal {
-    type Message = ();
+    type View = Badge;
 
-    fn view(&self) -> cosmic::Element<'_, Self::Message> {
-        row([
-            from_name("window-swap-symbolic")
-                .size(32)
-                .prefer_svg(true)
-                .icon()
-                .into(),
-            space().width(16).into(),
-            text::title3(fl!("swap-windows")).into(),
-        ])
-        .align_y(Alignment::Center)
-        .apply(container)
-        .align_x(Alignment::Center)
-        .align_y(Alignment::Center)
-        .padding(16)
-        .apply(container)
-        .class(theme::Container::custom(|theme| {
-            let mut background = theme.cosmic().accent_color();
-            if theme.transparent {
-                background.alpha = theme
-                    .cosmic()
-                    .alpha_map
-                    .blurred_alpha(theme.cosmic().frosted);
-            }
-
-            container::Style {
-                snap: true,
-                icon_color: Some(Color::from(theme.cosmic().accent.on)),
-                text_color: Some(Color::from(theme.cosmic().accent.on)),
-                background: Some(Background::Color(background.into())),
-                border: Border {
-                    radius: theme.cosmic().radius_s().into(),
-                    width: 0.0,
-                    color: Color::TRANSPARENT,
-                },
-                shadow: Default::default(),
-            }
-        }))
-        .width(Length::Shrink)
-        .height(Length::Shrink)
-        .into()
+    fn view(&self) -> Option<Badge> {
+        Some(Badge {
+            icon: "window-swap-symbolic",
+            label: fl!("swap-windows").into(),
+        })
     }
 }

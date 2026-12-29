@@ -136,7 +136,7 @@ pub struct TilingLayout {
     backdrop_id: Id,
     swapping_stack_surface_id: Id,
     last_overview_hover: Option<(Option<Instant>, TargetZone)>,
-    pub theme: cosmic::Theme,
+    pub theme: crate::theme::Theme,
     pub appearance: AppearanceConfig,
 }
 
@@ -350,7 +350,7 @@ pub struct RestoreTilingState {
 
 impl TilingLayout {
     pub fn new(
-        theme: cosmic::Theme,
+        theme: crate::theme::Theme,
         appearance: AppearanceConfig,
         output: &Output,
     ) -> TilingLayout {
@@ -3916,7 +3916,7 @@ impl TilingLayout {
         overview: (OverviewMode, Option<(SwapIndicator, Option<&Tree<Data>>)>),
         resize_indicator: Option<(ResizeMode, ResizeIndicator)>,
         indicator_thickness: u8,
-        theme: &cosmic::theme::CosmicTheme,
+        theme: &crate::theme::CosmicTheme,
         scanout_node: Option<DrmNode>,
         push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
     ) where
@@ -4082,7 +4082,7 @@ impl TilingLayout {
         seat: Option<&Seat<State>>,
         non_exclusive_zone: Rectangle<i32, Local>,
         overview: (OverviewMode, Option<(SwapIndicator, Option<&Tree<Data>>)>),
-        theme: &cosmic::theme::CosmicTheme,
+        theme: &crate::theme::CosmicTheme,
         scanout_node: Option<DrmNode>,
         push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
     ) where
@@ -4257,7 +4257,7 @@ fn geometries_for_groupview<'a, R>(
     mouse_tiling: Option<Option<&TargetZone>>,
     swap_desc: Option<NodeDesc>,
     swap_tree: Option<&Tree<Data>>,
-    _theme: &cosmic::theme::CosmicTheme,
+    _theme: &crate::theme::CosmicTheme,
     push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
 ) -> HashMap<NodeId, Rectangle<i32, Local>>
 where
@@ -4916,7 +4916,7 @@ fn render_old_tree_windows<R>(
     percentage: f32,
     indicator_thickness: u8,
     is_swap_mode: bool,
-    theme: &cosmic::theme::CosmicTheme,
+    theme: &crate::theme::CosmicTheme,
     scanout_node: Option<DrmNode>,
     push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
 ) where
@@ -5174,7 +5174,7 @@ fn render_new_tree_windows<R>(
     swap_desc: Option<NodeDesc>,
     swapping_stack_surface_id: &Id,
     backdrop_id: &Id,
-    theme: &cosmic::theme::CosmicTheme,
+    theme: &crate::theme::CosmicTheme,
     scanout_node: Option<DrmNode>,
     push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
 ) where

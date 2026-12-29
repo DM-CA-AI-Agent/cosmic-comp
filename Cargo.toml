@@ -7,9 +7,10 @@ version = "1.0.0"
 rust-version = "1.95"
 
 [workspace]
-members = ["cosmic-comp-config", "cosmic-comp-ipc"]
+members = ["cosmic-comp-config", "cosmic-comp-ipc", "ui"]
 
 [dependencies]
+cosmic-comp-ui = { path = "ui" }
 anyhow = { version = "1.0.102", features = ["backtrace"] }
 bitflags = "2.11.0"
 calloop = { version = "0.14.4", features = ["executor", "stream"] }
@@ -18,6 +19,7 @@ cosmic-comp-config = { path = "cosmic-comp-config", features = [
     "output",
 ] }
 cosmic-comp-ipc = { path = "cosmic-comp-ipc" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", default-features = false }
 cosmic-config = { git = "https://github.com/pop-os/libcosmic", features = [
     "calloop",
     "macro",
@@ -38,13 +40,8 @@ i18n-embed = { version = "0.16", features = [
     "desktop-requester",
 ] }
 i18n-embed-fl = "0.10"
-iced_tiny_skia = { git = "https://github.com/pop-os/libcosmic" }
-iced_graphics = { git = "https://github.com/pop-os/libcosmic/", features = [
-    "geometry",
-] }
 indexmap = "2.13"
 keyframe = "1.1.1"
-libcosmic = { git = "https://github.com/pop-os/libcosmic", default-features = false }
 libseat = { version = "0.2.3", features = ["custom_logger"] }
 libsystemd = { version = "0.7", optional = true }
 log-panics = { version = "2", features = ["with-backtrace"] }

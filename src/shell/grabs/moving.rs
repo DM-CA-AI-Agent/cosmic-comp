@@ -15,8 +15,8 @@ use crate::{
     wayland::protocols::toplevel_info::{toplevel_enter_output, toplevel_enter_workspace},
 };
 
+use crate::theme::CosmicTheme;
 use calloop::LoopHandle;
-use cosmic::theme::CosmicTheme;
 use smallvec::SmallVec;
 use smithay::{
     backend::{

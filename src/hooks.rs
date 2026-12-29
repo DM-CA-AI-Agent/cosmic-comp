@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::shell::element::stack::{
-    CosmicStackInternal, DefaultDecorations as DefaultStackDecorations, Message as StackMessage,
+    CosmicStackInternal, DefaultDecorations as DefaultStackDecorations,
 };
 use crate::shell::element::window::{
-    CosmicWindowInternal, DefaultDecorations as DefaultWindowDecorations, Message as WindowMessage,
+    CosmicWindowInternal, DefaultDecorations as DefaultWindowDecorations,
 };
+use cosmic_comp_ui::views::{Header, StackBar};
 use std::sync::{Arc, OnceLock};
 
 /// An _unstable_ interface to customize cosmic-comp at compile-time by providing
@@ -13,21 +14,21 @@ use std::sync::{Arc, OnceLock};
 #[derive(Default, Debug, Clone)]
 pub struct Hooks {
     pub window_decorations:
-        Option<Arc<dyn Decorations<CosmicWindowInternal, WindowMessage> + Send + Sync>>,
+        Option<Arc<dyn Decorations<CosmicWindowInternal, Header> + Send + Sync>>,
     pub stack_decorations:
-        Option<Arc<dyn Decorations<CosmicStackInternal, StackMessage> + Send + Sync>>,
+        Option<Arc<dyn Decorations<CosmicStackInternal, StackBar> + Send + Sync>>,
 }
 
 pub static HOOKS: OnceLock<Hooks> = OnceLock::new();
 
-pub trait Decorations<Internal, Message>: std::fmt::Debug {
-    fn view(&self, state: &Internal) -> cosmic::Element<'_, Message>;
+pub trait Decorations<Internal, View>: std::fmt::Debug {
+    fn view(&self, state: &Internal) -> View;
 }
 
-impl Decorations<CosmicWindowInternal, WindowMessage>
-    for Option<Arc<dyn Decorations<CosmicWindowInternal, WindowMessage> + Send + Sync>>
+impl Decorations<CosmicWindowInternal, Header>
+    for Option<Arc<dyn Decorations<CosmicWindowInternal, Header> + Send + Sync>>
 {
-    fn view(&self, window: &CosmicWindowInternal) -> cosmic::Element<'_, WindowMessage> {
+    fn view(&self, window: &CosmicWindowInternal) -> Header {
         match self {
             None => DefaultWindowDecorations.view(window),
             Some(deco) => deco.view(window),
@@ -35,10 +36,10 @@ impl Decorations<CosmicWindowInternal, WindowMessage>
     }
 }
 
-impl Decorations<CosmicStackInternal, StackMessage>
-    for Option<Arc<dyn Decorations<CosmicStackInternal, StackMessage> + Send + Sync>>
+impl Decorations<CosmicStackInternal, StackBar>
+    for Option<Arc<dyn Decorations<CosmicStackInternal, StackBar> + Send + Sync>>
 {
-    fn view(&self, window: &CosmicStackInternal) -> cosmic::Element<'_, StackMessage> {
+    fn view(&self, window: &CosmicStackInternal) -> StackBar {
         match self {
             None => DefaultStackDecorations.view(window),
             Some(deco) => deco.view(window),

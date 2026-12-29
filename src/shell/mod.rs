@@ -1,3 +1,4 @@
+use crate::config::toolkit::{COSMIC_TK, CosmicTk};
 use calloop::LoopHandle;
 use focus::target::WindowGroup;
 use grabs::{MenuAlignment, SeatMoveGrabState};
@@ -299,7 +300,7 @@ pub struct Shell {
     pub previous_workspace_idx: Option<(Serial, WeakOutput, usize)>,
     pub xwayland_keyboard_grab: Option<XWaylandKeyboardGrab<State>>,
 
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     pub active_hint: bool,
     overview_mode: OverviewMode,
     swap_indicator: Option<SwapIndicator>,
@@ -393,7 +394,7 @@ pub struct WorkspaceSet {
     pub group: WorkspaceGroupHandle,
     tiling_enabled: bool,
     output: Output,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance: AppearanceConfig,
     pub sticky_layer: FloatingLayout,
     pub minimized_windows: Vec<MinimizedWindow>,
@@ -406,7 +407,7 @@ fn create_workspace(
     group_handle: &WorkspaceGroupHandle,
     active: bool,
     tiling: bool,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance: AppearanceConfig,
 ) -> Workspace {
     let workspace_handle = state
@@ -446,7 +447,7 @@ fn create_workspace_from_pinned(
     output: &Output,
     group_handle: &WorkspaceGroupHandle,
     active: bool,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance: AppearanceConfig,
 ) -> Workspace {
     let workspace_handle = state
@@ -516,7 +517,7 @@ impl WorkspaceSet {
         state: &mut WorkspaceUpdateGuard<'_, State>,
         output: &Output,
         tiling_enabled: bool,
-        theme: &cosmic::Theme,
+        theme: &crate::theme::Theme,
         appearance: AppearanceConfig,
     ) -> WorkspaceSet {
         let group_handle = state.create_workspace_group();
@@ -863,14 +864,14 @@ pub struct Workspaces {
     mode: WorkspaceMode,
     autotile: bool,
     autotile_behavior: TileBehavior,
-    theme: cosmic::Theme,
+    theme: crate::theme::Theme,
     appearance: AppearanceConfig,
     // Persisted workspace to add on first `output_add`
     persisted_workspaces: Vec<PinnedWorkspace>,
 }
 
 impl Workspaces {
-    pub fn new(config: &Config, theme: cosmic::Theme) -> Workspaces {
+    pub fn new(config: &Config, theme: crate::theme::Theme) -> Workspaces {
         Workspaces {
             sets: IndexMap::new(),
             backup_set: None,
@@ -1461,7 +1462,7 @@ impl Workspaces {
         )
     }
 
-    pub fn set_theme(&mut self, theme: cosmic::Theme) {
+    pub fn set_theme(&mut self, theme: crate::theme::Theme) {
         for (_, s) in &mut self.sets {
             s.theme = theme.clone();
 
@@ -1485,16 +1486,9 @@ impl Workspaces {
 
     pub fn force_redraw(&mut self) {
         for (_, s) in &mut self.sets {
-            s.sticky_layer.mapped().for_each(|m| {
-                m.force_redraw();
-            });
             s.sticky_layer.refresh();
 
             for w in &mut s.workspaces {
-                w.mapped().for_each(|m| {
-                    m.force_redraw();
-                });
-
                 w.refresh();
                 w.dirty.store(true, Ordering::Relaxed);
                 w.recalculate();
@@ -1754,7 +1748,7 @@ impl Common {
 
 impl Shell {
     pub fn new(config: &Config) -> Self {
-        let theme = cosmic::theme::system_preference();
+        let theme = crate::theme::Theme::system_preference();
 
         let tiling_exceptions = layout::TilingExceptions::new(config.tiling_exceptions.iter());
 
@@ -5277,11 +5271,11 @@ impl Shell {
 
     pub fn update_toolkit(
         &mut self,
-        toolkit: cosmic::config::CosmicTk,
+        toolkit: CosmicTk,
         xdg_activation_state: &XdgActivationState,
         workspace_state: &mut WorkspaceUpdateGuard<'_, State>,
     ) {
-        let mut container = cosmic::config::COSMIC_TK.write().unwrap();
+        let mut container = COSMIC_TK.write().unwrap();
         if *container != toolkit {
             *container = toolkit;
             drop(container);
@@ -5292,7 +5286,7 @@ impl Shell {
 
     pub fn set_theme(
         &mut self,
-        theme: cosmic::Theme,
+        theme: crate::theme::Theme,
         xdg_activation_state: &XdgActivationState,
         workspace_state: &mut WorkspaceUpdateGuard<'_, State>,
     ) {
@@ -5301,7 +5295,7 @@ impl Shell {
         self.workspaces.set_theme(theme.clone());
     }
 
-    pub fn theme(&self) -> &cosmic::Theme {
+    pub fn theme(&self) -> &crate::theme::Theme {
         &self.theme
     }
 
